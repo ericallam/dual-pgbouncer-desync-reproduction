@@ -1,0 +1,75 @@
+name: dual-pgbouncer-desync
+
+services:
+  postgres:
+    image: postgres:18-bookworm
+    environment:
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: apppw
+      POSTGRES_DB: appdb
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - log_statement=none
+    ports:
+      - "${POSTGRES_HOST_PORT:-54320}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_user -d appdb"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  bouncer_local:
+    image: edoburu/pgbouncer:v1.24.1-p1
+    entrypoint: ["/usr/bin/pgbouncer", "/etc/pgbouncer/pgbouncer.ini"]
+    volumes:
+      - ./pgbouncer/local.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    ports:
+      - "${LOCAL_HOST_PORT:-54321}:6432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  bouncer_dedicated:
+    image: edoburu/pgbouncer:v1.24.1-p1
+    entrypoint: ["/usr/bin/pgbouncer", "/etc/pgbouncer/pgbouncer.ini"]
+    volumes:
+      - ./pgbouncer/dedicated.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    ports:
+      - "${DEDICATED_HOST_PORT:-54322}:6432"
+    depends_on:
+      bouncer_local:
+        condition: service_started
+
+  tap_dedicated:
+    profiles: ["capture"]
+    image: nicolaka/netshoot:latest
+    network_mode: "service:bouncer_dedicated"
+    cap_add: ["NET_ADMIN", "NET_RAW"]
+    volumes:
+      - pcap:/pcap
+    entrypoint: ["tcpdump"]
+    command: ["-i", "any", "-s", "0", "-U", "-n", "-w", "/pcap/dedicated.pcap", "-W", "4", "-C", "100", "-Z", "root", "tcp port 6432"]
+    depends_on:
+      bouncer_dedicated:
+        condition: service_started
+
+  tap_local:
+    profiles: ["capture"]
+    image: nicolaka/netshoot:latest
+    network_mode: "service:bouncer_local"
+    cap_add: ["NET_ADMIN", "NET_RAW"]
+    volumes:
+      - pcap:/pcap
+    entrypoint: ["tcpdump"]
+    command: ["-i", "any", "-s", "0", "-U", "-n", "-w", "/pcap/local.pcap", "-W", "4", "-C", "100", "-Z", "root", "tcp port 6432 or tcp port 5432"]
+    depends_on:
+      bouncer_local:
+        condition: service_started
+
+volumes:
+  pcap:

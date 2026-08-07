@@ -1,0 +1,28 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Widget {
+  id        Int      @id @default(autoincrement())
+  label     String
+  counter   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([label])
+}
+
+model Ledger {
+  id        Int      @id @default(autoincrement())
+  widgetId  Int
+  delta     Int
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([widgetId])
+}

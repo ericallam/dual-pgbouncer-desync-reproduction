@@ -1,0 +1,22 @@
+{
+  "name": "dual-pgbouncer-desync-reproduction",
+  "private": true,
+  "type": "module",
+  "description": "Reproduces a Postgres protocol desync when Prisma runs with OpenTelemetry tracing behind two chained PgBouncers",
+  "scripts": {
+    "seed": "prisma db push --accept-data-loss && node src/seed.js",
+    "generate": "prisma generate",
+    "load": "node src/load.js"
+  },
+  "dependencies": {
+    "@prisma/client": "6.14.0",
+    "@prisma/instrumentation": "6.14.0",
+    "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/instrumentation": "0.218.0",
+    "@opentelemetry/sdk-trace-base": "2.7.1",
+    "@opentelemetry/sdk-trace-node": "2.7.1"
+  },
+  "devDependencies": {
+    "prisma": "6.14.0"
+  }
+}
